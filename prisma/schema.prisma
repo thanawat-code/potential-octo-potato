@@ -1,0 +1,62 @@
+generator client {
+  provider = "go run github.com/steebchen/prisma-client-go"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Consumed by: Airport Selection/Search block
+model Airport {
+  id          String @id @default(uuid())
+  code        String @unique // 3-char, indexed
+  city        String
+  country     String
+  airportName String
+
+  @@index([code])
+  @@map("airports")
+}
+
+// Consumed by: Trending Destinations carousel block
+model TrendingDestination {
+  id          String   @id @default(uuid())
+  fromCity    String
+  toCity      String
+  toCode      String
+  image       String
+  travelClass String
+  price       Int      // Stored in cents to prevent precision loss
+  currency    String
+  startDate   DateTime
+  endDate     DateTime
+
+  @@map("trending_destinations")
+}
+
+// Consumed by: Special Offers list/banner block
+model Offer {
+  id          String @id @default(uuid())
+  title       String
+  description String
+  image       String
+  ctaText     String
+  ctaLink     String
+  category    String
+
+  @@map("offers")
+}
+
+// Consumed by: Lifestyle/Blog posts block
+model Lifestyle {
+  id          String   @id @default(uuid())
+  title       String
+  excerpt     String
+  image       String
+  publishDate DateTime
+  readTime    String
+  link        String
+
+  @@map("lifestyle")
+}

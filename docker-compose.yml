@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: aem_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - aem_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      args:
+        GO_VERSION: ${GO_VERSION:-1.22}
+        ALPINE_VERSION: ${ALPINE_VERSION:-3.20}
+    container_name: aem_app
+    environment:
+      APP_PORT: ${APP_PORT}
+      DATABASE_URL: ${DATABASE_URL}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+    ports:
+      - "${APP_PORT}:${APP_PORT}"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - aem_network
+    restart: unless-stopped
+    # We use Prisma db push to sync the schema rapidly for local dev instead of migrate deploy
+    entrypoint: ["/bin/sh", "-c", "npx prisma db push && /app/server"]
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: aem_ngrok
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    command:
+      - "http"
+      - "app:${APP_PORT}"
+      # If NGROK_DOMAIN is set, use it; otherwise just start a random tunnel
+      # To use domain: command: ["http", "--domain=${NGROK_DOMAIN}", "app:${APP_PORT}"]
+    ports:
+      - "4040:4040" # Ngrok web interface
+    depends_on:
+      - app
+    networks:
+      - aem_network
+
+volumes:
+  pgdata:
+
+networks:
+  aem_network:
+    name: aem_backend_network
+    driver: bridge
